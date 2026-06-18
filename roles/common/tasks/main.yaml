@@ -1,0 +1,52 @@
+- name: Update apt cache
+  apt:
+    update_cache: yes
+    cache_valid_time: 3600 # Cache validity time in seconds (1 hour)
+  tags: [update, packages]
+
+- name: Install common packages
+  apt:
+    name: "{{ common_packages }}"
+    state: present
+  tags: [packages]
+
+- name: Create application user and group
+  group:
+    name: "{{ app_group }}"
+    state: present
+  tags: [users]
+
+- name: Create application user
+  user:
+    name: "{{ app_user }}"
+    group: "{{ app_group }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+    system: true
+    state: present
+  tags: [users]
+
+- name: Ensure application user home directory exists
+  file:
+    path: "/home/{{ app_user }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Create application base directory
+  file:
+    path: "{{ app_base_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  tags: [directories]
+
+- name: Ensure Ansible temp directory exists for taskapp
+  file:
+    path: /home/taskapp/.ansible/tmp
+    state: directory
+    owner: taskapp
+    group: taskapp
+    mode: "0700"

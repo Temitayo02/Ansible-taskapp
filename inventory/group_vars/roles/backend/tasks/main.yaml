@@ -1,0 +1,124 @@
+# tasks file for roles/backend
+
+# Install backend runtime packages
+- name: Install backend runtime packages
+  apt:
+    name: "{{ backend_runtime_packages }}"
+    state: present
+    update_cache: yes
+
+# Create backend application directory
+- name: Create backend application directory
+  file:
+    path: "{{ backend_app_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+# Check if backend repo already exists
+- name: Check if backend repo already cloned
+  stat:
+    path: "{{ backend_app_dir }}/.git"
+  register: repo_git_dir
+
+# Clone backend repository
+- name: Clone backend repository
+  git:
+    repo: "{{ backend_repo_url }}"
+    dest: "{{ backend_app_dir }}"
+    version: "{{ backend_branch }}"
+    clone: yes
+    update: no
+  become: yes
+  become_user: "{{ app_user }}"
+  when: not repo_git_dir.stat.exists
+
+# Update backend repository
+- name: Update backend repository
+  git:
+    repo: "{{ backend_repo_url }}"
+    dest: "{{ backend_app_dir }}"
+    version: "{{ backend_branch }}"
+    update: yes
+    force: yes
+  become: yes
+  become_user: "{{ app_user }}"
+  when: repo_git_dir.stat.exists
+
+# Create Python virtual environment
+- name: Create Python virtual environment
+  command: python3 -m venv {{ backend_venv_dir }}
+  args:
+    creates: "{{ backend_venv_dir }}/bin/activate"
+  become: yes
+  become_user: "{{ app_user }}"
+
+# Create backend environment file
+- name: Create backend environment file
+  copy:
+    dest: "{{ backend_app_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0600"
+    content: |
+      DATABASE_HOST={{ db_host }}
+      DATABASE_PORT={{ db_port }}
+      DATABASE_NAME={{ db_name }}
+      DATABASE_USER={{ db_user }}
+      DATABASE_PASSWORD={{ db_password }}
+      FLASK_ENV=development
+      FLASK_DEBUG=1
+      SECRET_KEY=qiueyeegrTiueieuY+3k1ueu
+
+# Check number of tasks in DB table
+- name: Check number of tasks in table
+  shell: |
+    PGPASSWORD={{ db_password }} psql -h {{ terraform_output.db_endpoint.value.split(':')[0] }} \
+    -p {{ terraform_output.db_endpoint.value.split(':')[1] | default('5432') }} \
+    -U {{ db_user }} \
+    -d {{ db_name }} \
+    -t -c "SELECT COUNT(*) FROM tasks;"
+  register: tasks_count
+  changed_when: false
+  failed_when: false
+  become: yes
+  become_user: "{{ app_user }}"
+
+# Apply database schema if table missing or empty
+- name: Apply database schema if table missing or empty
+  shell: |
+    PGPASSWORD={{ db_password }} psql -h {{ terraform_output.db_endpoint.value.split(':')[0] }} \
+    -p {{ terraform_output.db_endpoint.value.split(':')[1] | default('5432') }} \
+    -U {{ db_user }} \
+    -d {{ db_name }} \
+    -f {{ backend_app_dir }}/schema.sql
+  when: tasks_count.stdout.strip() in ["", "0", "None"]
+  become: yes
+  become_user: "{{ app_user }}"
+
+# Install backend Python requirements
+- name: Install backend Python requirements
+  pip:
+    requirements: "{{ backend_app_dir }}/requirements.txt"
+    virtualenv: "{{ backend_venv_dir }}"
+    virtualenv_python: python3
+
+# Install backend systemd service
+- name: Install backend systemd unit
+  template:
+    src: taskapp-backend.service.j2
+    dest: /etc/systemd/system/taskapp-backend.service
+    mode: "0644"
+
+# Reload systemd
+- name: Reload systemd daemon
+  systemd:
+    daemon_reload: true
+
+# Enable and start backend service
+- name: Enable and start backend service
+  systemd:
+    name: taskapp-backend
+    enabled: true
+    state: started

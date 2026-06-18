@@ -1,0 +1,152 @@
+# =========================
+# FRONTEND ROLE TASKS (FIXED)
+# =========================
+
+# Install basic packages
+- name: Install frontend packages
+  apt:
+    name: "{{ frontend_packages }}"
+    state: present
+  tags: [packages, frontend]
+
+# Ensure web server is running
+- name: Ensure web server is running
+  service:
+    name: "{{ web_server_package }}"
+    state: started
+    enabled: yes
+  tags: [services, frontend]
+
+# =========================
+# NODEJS 20 SETUP (IMPORTANT FIX)
+# =========================
+
+- name: Add NodeSource repository (Node.js 20)
+  shell: curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
+  args:
+    executable: /bin/bash
+
+- name: Install Node.js
+  apt:
+    name: nodejs
+    state: present
+    update_cache: yes
+
+# =========================
+# USER + DIRECTORIES
+# =========================
+
+- name: Ensure app user home directory exists
+  file:
+    path: "/home/{{ app_user }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Create npm cache directory
+  file:
+    path: "/home/{{ app_user }}/.npm"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+- name: Ensure frontend directory exists
+  file:
+    path: "{{ frontend_src_dir }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+
+# =========================
+# GIT CLONE (NO SAFE DIRECTORY HACKS)
+# =========================
+
+- name: Clone frontend repository
+  git:
+    repo: "{{ frontend_repo_url }}"
+    dest: "{{ frontend_src_dir }}"
+    version: "{{ frontend_branch }}"
+    force: yes
+  become: true
+  become_user: "{{ app_user }}"
+
+# =========================
+# ENV FILE
+# =========================
+
+- name: Create .env production file
+  copy:
+    dest: "{{ frontend_src_dir }}/.env.production"
+    content: |
+      VITE_APP_BACKEND_URL=/api
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0644"
+
+# =========================
+# NPM INSTALL
+# =========================
+
+- name: Install frontend dependencies
+  command: npm install
+  args:
+    chdir: "{{ frontend_src_dir }}"
+  become: true
+  become_user: "{{ app_user }}"
+  environment:
+    npm_config_cache: "/home/{{ app_user }}/.npm"
+
+# =========================
+# BUILD FRONTEND (FINAL STEP)
+# =========================
+
+- name: Build frontend application
+  command: npm run build
+  args:
+    chdir: "{{ frontend_src_dir }}"
+  become: true
+  become_user: "{{ app_user }}"
+
+# =========================
+# NGINX DEPLOYMENT
+# =========================
+
+- name: Clean previous frontend build
+  file:
+    path: "{{ frontend_nginx_root }}"
+    state: absent
+
+- name: Recreate nginx root directory
+  file:
+    path: "{{ frontend_nginx_root }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+
+- name: Install nginx config
+  template:
+    src: nginx_frontend.conf.j2
+    dest: /etc/nginx/sites-available/taskapp
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Remove default nginx site
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+
+- name: Enable nginx site
+  file:
+    src: /etc/nginx/sites-available/taskapp
+    dest: /etc/nginx/sites-enabled/taskapp
+    state: link
+    force: yes
+
+- name: Validate nginx config
+  command: nginx -t
+  changed_when: false

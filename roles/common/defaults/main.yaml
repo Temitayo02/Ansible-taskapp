@@ -1,0 +1,6 @@
+# Fallback variables for common role
+# These variables can be overridden by other roles or playbooks
+
+app_user: taskapp # Default application user
+app_group: taskapp # Default application group
+app_base_dir: /opt/taskapp # Default base directory

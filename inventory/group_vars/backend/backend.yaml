@@ -1,0 +1,39 @@
+# Runtime
+backend_runtime: python3
+
+# Flask/Gunicorn port
+backend_listen_port: 5000
+
+# Backend application directory
+backend_app_dir: "{{ app_base_dir }}/backend"
+
+# Python virtual environment directory
+backend_venv_dir: "{{ backend_app_dir }}/venv"
+
+# Packages to be installed for backend
+backend_runtime_packages:
+  - python3
+  - python3-venv
+  - python3-pip
+  - postgresql-client
+
+# Database configuration
+db_name: taskapp
+db_user: taskapp_admin
+db_port: 5432
+
+# Database host (from Terraform output)
+db_host: "{{ terraform_output.db_endpoint.value }}"
+
+# Database password (from vault)
+db_password: "{{ vault_db_password }}"
+
+# Backend repository
+backend_repo_url: "https://github.com/Temitayo02/taskapp_backend.git"
+backend_branch: main
+
+# Gunicorn config
+backend_gunicorn_workers: 3
+
+# FIXED bind address (your version was broken)
+backend_bind_address: "0.0.0.0:5000"

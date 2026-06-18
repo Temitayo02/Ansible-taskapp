@@ -1,0 +1,33 @@
+# web server packages
+
+web_packages:
+- nginx #Web server for serving the frontend application and acting as a reverse proxy for the backend
+
+# port Nginx will listen on
+frontend_listen_port: 80
+
+  #frontend application directory
+frontend_app_dir: "{{ app_base_dir }}/frontend"
+
+# packages for the frontend application
+frontend_packages:
+- nginx #Web server for serving the frontend application and acting as a reverse proxy for the backend  
+# - nodejs #JavaScript runtime for running the build process for the frontend application, such as running npm scripts to build the frontend application. This is necessary for building the frontend application and generating the static files that will be served by nginx.
+# - npm #Node package manager for managing the dependencies of the frontend application, such as installing the
+
+frontend_repo_url: "https://github.com/Temitayo02/taskapp_frontend.git"
+frontend_branch: main # The branch of the frontend application repository that will be cloned and deployed. This should be set to the branch that contains the latest stable version of the frontend application. 
+
+# source directory for the frontend application configuration files, such as the nginx configuration file. This directory should contain the necessary configuration files for the frontend application to function properly. The configuration files in this directory will be copied to the appropriate locations on the server during the deployment process.
+frontend_src_dir: "{{app_base_dir}}/frontend"
+
+# Build output directory for the frontend application. This is the directory where the built frontend application will be stored after running the build process. The contents of this directory will be served by nginx to the users when they access the frontend application.
+frontend_build_dir: "{{frontend_src_dir}}/dist"
+
+# Nignx static files directory for the frontend application
+frontend_nginx_nginx_root: /var/www/taskapp
+
+# inventory/group_vars/frontend.yml
+web_server_package: nginx
+
+backend_private_ip: 13.51.196.250

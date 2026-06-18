@@ -1,0 +1,16 @@
+# These are prerequisites for terraform to work, such as the terraform version and the terraform provider.they are required for frontend and backend terraform configuration. They are used in the terraform configuration files to ensure that the correct version of terraform and the correct provider are used.   
+
+common_packages:
+- curl #HTTP client for downloading files from the internet, such as the terraform binary and the terraform provider plugins.
+- unzip #For extracting the terraform binary and the terraform provider plugins from their respective zip files.
+- git #For cloning the terraform configuration files from a git repository, if the configuration files are stored in a git repository.
+- python3-pip #Python package manager for installing any python dependencies that may be required for the terraform configuration, such as the terraform provider plugins that are written in python.
+- gnupg #GPG is used for verifying the integrity of the terraform binary and the terraform provider plugins by checking their signatures against the public keys of the terraform maintainers. This helps to ensure that the files have not been tampered with and are safe to use.
+- acl #Access control list for managing permissions on the terraform configuration files and directories. This is important for ensuring that only authorized users can access and modify the terraform configuration files.
+- python3-venv #For creating a virtual environment for any python dependencies that may be required for the terraform configuration. This helps to isolate the python dependencies from the system python environment and prevent conflicts with other python packages that may be installed on the system.
+- ca-certificates #For ensuring that the system has the necessary certificates to establish secure connections to the terraform registry and other external services that may be used in the terraform configuration. This is important for ensuring that the terraform configuration can access the necessary resources and services securely.
+
+app_user: taskapp # The user that will be used to run the terraform commands. This user should have the necessary permissions to run terraform and access the terraform configuration files.
+app_group: taskapp # The group that will be used to run the terraform commands. This group should have the necessary permissions to run terraform and access the terraform configuration files.
+
+app_base_dir: /opt/taskapp # The base directory where the terraform configuration files will be stored. This directory should have the necessary permissions to allow the app_user and app_group to access it.

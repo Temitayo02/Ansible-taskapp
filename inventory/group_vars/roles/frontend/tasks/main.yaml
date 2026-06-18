@@ -1,0 +1,169 @@
+# frontend role main tasks file
+# This file contains the main tasks for the frontend role
+
+# Install frontend packages
+- name: Install frontend packages
+  apt:
+    name: "{{ frontend_packages }}"
+    state: present
+  tags: [packages, frontend]
+
+# Ensure web server is installed and running
+- name: Ensure web server is running
+  service:
+    name: "{{ web_server_package }}"
+    state: started
+    enabled: yes
+  tags: [services, frontend]
+
+# Add NodeSource repository for Node.js
+- name: Add NodeSource repository for Node.js
+  shell: curl -fsSL https://deb.nodesource.com/setup_18.x | bash -
+  args:
+    executable: /bin/bash
+    creates: /etc/apt/sources.list.d/nodesource.list
+  tags: [packages, frontend]
+
+# Install Node.js and npm
+- name: Install Node.js (from NodeSource)
+  apt:
+    name: nodejs
+    state: present
+    update_cache: yes
+
+- name: Build frontend application
+  command: npm run build
+  args:
+    chdir: "{{ frontend_src_dir }}"
+  become: yes
+  become_user: "{{ app_user }}"
+  tags: [npm, frontend]
+    
+# Create application user home directory for frontend application
+- name: Create application user home directory for frontend application
+  file:
+    path: "/home/{{ app_user }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  tags: [directories, frontend]
+
+# Create npm cache directory for application user
+- name: Create npm cache directory for application user
+  file:
+    path: "/home/{{ app_user }}/.npm"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0755"
+  tags: [directories, frontend]
+
+# Clone frontend application repository
+- name: Clone frontend application repository
+  git:
+    repo: "{{ frontend_repo_url }}"
+    dest: "{{ frontend_src_dir }}"
+    version: "{{ frontend_branch }}"
+    force: yes
+  become_user: "{{ app_user }}"
+  become: true
+  tags: [git, deploy, frontend]
+
+# Create .env file for frontend application
+- name: Create .env file for frontend application
+  copy:
+    dest: "{{ frontend_src_dir }}/.env.production"
+    content: |
+      # Environment variables for frontend application
+      VITE_APP_BACKEND_URL=/api
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: "0644"
+  tags: [configuration, frontend]
+
+# Install frontend dependencies using npm
+- name: Install frontend dependencies using npm
+  command: npm install
+  args:
+    chdir: "{{ frontend_src_dir }}"
+  environment:
+    npm_config_cache: "/home/{{ app_user }}/.npm"
+  become: yes
+  become_user: "{{ app_user }}"
+  tags: [npm, frontend]
+
+##### NGINX DEPLOYMENT SECTION #####
+
+
+# Clean previous build files from Nginx root directory
+- name: Clean previous frontend build files from Nginx root directory
+  file:
+    path: "{{ frontend_nginx_root }}"
+    state: absent
+  notify: Restart Nginx
+  tags: [nginx, deploy, frontend]
+
+# Recreate Nginx root directory after cleaning
+- name: Recreate Nginx root directory after cleaning
+  file:
+    path: "{{ frontend_nginx_root }}"
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: "0755"
+  notify: Restart Nginx
+  tags: [nginx, deploy, frontend]
+
+# Ensure nginx directories have correct permissions
+- name: Ensure nginx directories have correct permissions
+  file:
+    path: "{{ frontend_nginx_root }}"
+    state: directory
+    mode: "0755"
+    recurse: yes
+  notify: Restart Nginx
+  tags: [permissions, nginx, frontend]
+
+# Ensure files are readable by nginx user
+- name: Ensure files are readable by nginx user
+  command: find {{ frontend_build_dir }} -type f -exec chmod 644 {} \;
+  changed_when: false
+  notify: Restart Nginx
+  tags: [nginx, permission, frontend]
+
+# Install nginx configuration for frontend application
+- name: Install nginx configuration for frontend application
+  template:
+    src: nginx_frontend.conf.j2
+    dest: /etc/nginx/sites-available/taskapp
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Nginx
+  tags: [nginx, configuration, frontend]
+
+# Remove default nginx configuration if it exists
+- name: Remove default nginx configuration if it exists
+  file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Restart Nginx
+  tags: [nginx, configuration, frontend]
+
+# Enable nginx configuration for frontend application
+- name: Enable nginx configuration for frontend application
+  file:
+    src: /etc/nginx/sites-available/taskapp
+    dest: /etc/nginx/sites-enabled/taskapp
+    state: link
+    force: yes
+  notify: Restart Nginx
+  tags: [nginx, configuration, frontend]
+
+# Validate nginx configuration
+- name: Validate nginx configuration
+  command: nginx -t
+  changed_when: false
+  notify: Restart Nginx
+  tags: [nginx, configuration, frontend]

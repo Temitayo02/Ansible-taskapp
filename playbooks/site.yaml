@@ -1,0 +1,21 @@
+---
+- name: Apply base configuration to all servers
+  hosts: all
+  become: true
+  
+  roles:
+    - common  
+
+- name: Configure and deploy the frontend application
+  hosts: frontend
+  become: true
+
+  roles:
+    - frontend
+
+- name: Configure and deploy the backend application
+  hosts: backend
+  become: true
+
+  roles:
+    - backend

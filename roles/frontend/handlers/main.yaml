@@ -1,0 +1,9 @@
+# This file contains handlers for the frontend role.
+# Handlers are tasks triggered by other tasks.
+# For example, if a task updates the nginx configuration file,
+# it can notify this handler to restart nginx.
+- name: Restart Nginx
+  service:
+    name: nginx
+    state: restarted
+  tags: [handlers, nginx]
